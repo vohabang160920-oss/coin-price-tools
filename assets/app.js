@@ -17,7 +17,7 @@ const fromPaprika=list=>list.map(c=>{const q=c.quotes?.USD||{};return{id:c.id,na
 async function load(){
  $('status').textContent='Loading live prices…';
  try{
-  const r=await fetch(API);if(!r.ok)throw new Error(r.status===429?'CoinGecko rate limit reached.':'CoinGecko unavailable.');
+  const r=await fetch(API);if(!r||!r.ok)throw new Error(r&&r.status===429?'CoinGecko rate limit reached.':'CoinGecko unavailable.');
   const data=await r.json();if(!Array.isArray(data)||!data.length)throw new Error('CoinGecko returned no data.');
   coins=data;$('status').textContent='Live data from CoinGecko · Updated '+new Date().toLocaleTimeString();
  }catch(geckoError){
@@ -111,8 +111,9 @@ async function loadChart(){
  try{
   const id=geckoId(c);
   const url=`https://api.coingecko.com/api/v3/coins/${encodeURIComponent(id)}/market_chart?vs_currency=usd&days=${range.days}`;
-  const r=await fetch(url);
-  if(!r.ok)throw new Error(r.status===429?'CoinGecko rate limit reached. Try again in a minute.':`CoinGecko chart unavailable (HTTP ${r.status}).`);
+  let r=await fetch(url).catch(()=>null);
+  if((!r||!r.ok)&&chartRange==='1Y'){await new Promise(x=>setTimeout(x,1500));r=await fetch(url.replace('days=365','days=364')).catch(()=>r)}
+  if(!r.ok)throw new Error(r.status===429?'CoinGecko rate limit reached. Try again in a minute.':r?`CoinGecko chart unavailable (HTTP ${r.status}).`:'Network request failed. Try again.');
   const j=await r.json();
   let pts=(j.prices||[]).filter(p=>Array.isArray(p)&&isFinite(p[0])&&isFinite(p[1]));
   if(pts.length<2)throw new Error('CoinGecko returned no chart points for this coin.');
